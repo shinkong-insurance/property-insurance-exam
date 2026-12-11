@@ -158,14 +158,16 @@ tr:hover td{background:#FBFBFD;}
         <div class="card"><h2>各類別練習 <small>全部期間</small></h2><div id="byCat"></div></div>
         <div class="card"><h2>模擬考成績 <small>全部期間</small></h2><div id="byExam"></div><h2 style="margin-top:16px;">練習方式</h2><div id="byMode"></div></div>
       </div>
-      <div class="card"><h2>各單位統計 <small>全部期間</small></h2><div id="byUnit"></div></div>
+      <div class="card"><h2>身分別 <small>外勤看單位推動；內勤／專銷／多元通路看學習成效與網站效果・全部期間</small></h2><div id="byChannel"></div></div>
+      <div class="card"><h2>外勤：部室／區部 <small id="unitCov"></small></h2><div id="byRegion"></div></div>
     </section>
 
     <!-- 學員 -->
     <section id="tab-students" class="hidden">
       <div class="toolbar">
-        <input id="q" placeholder="搜尋姓名、員編、單位" style="min-width:220px;">
+        <input id="q" placeholder="搜尋姓名、員編、單位、區部" style="min-width:220px;">
         <select id="unitFilter"><option value="">全部單位</option></select>
+        <select id="channelFilter"><option value="">全部身分別</option><option>外勤</option><option>內勤</option><option>專銷</option><option>多元通路</option></select>
         <select id="statusFilter">
           <option value="">全部狀態</option>
           <option value="active7">7 天內有使用</option>
@@ -235,6 +237,7 @@ function accBar(c, n){
 
 const configured = !!(PROP_BACKEND.url && PROP_BACKEND.anonKey);
 const sb = configured ? supabase.createClient(PROP_BACKEND.url, PROP_BACKEND.anonKey) : null;
+let UNITS_OV = null;
 let STUDENTS = [], OVERVIEW = null, QBANK = null, sortKey = "last_seen_at", sortDir = -1;
 
 /* ---------- 登入 ---------- */
@@ -278,7 +281,10 @@ async function rpc(fn, args){
   return data;
 }
 async function loadOverview(){
-  OVERVIEW = await rpc("admin_overview", { p_days: Number($("days").value) });
+  [OVERVIEW, UNITS_OV] = await Promise.all([
+    rpc("admin_overview", { p_days: Number($("days").value) }),
+    rpc("admin_units_overview").catch(() => null)
+  ]);
   $("updated").textContent = "更新於 " + fmtDT(Date.now(), true);
   renderOverview();
 }
@@ -315,10 +321,38 @@ function renderOverview(){
   $("byMode").innerHTML = modes.length ? `<table>${modes.map(m => `<tr><td>${esc(MODE_LABEL[m.mode] || m.mode)}</td><td class="r num">${fmtN(m.answers)} 題</td><td class="r num" style="width:60px">${pctTxt(m.answers, mt)}</td></tr>`).join("")}</table>`
     : '<div class="empty">—</div>';
 
-  const units = o.by_unit || [];
-  $("byUnit").innerHTML = units.length ? `<div class="scroll" style="max-height:420px"><table><tr><th>單位</th><th class="r">學員</th><th class="r">30 天內有使用</th><th class="r">作答題數</th><th class="r">人均題數</th><th style="width:22%">正確率</th><th class="r">模擬考（及格）</th></tr>
-    ${units.map(u => `<tr><td>${esc(u.unit_name)}</td><td class="r num">${fmtN(u.students)}</td><td class="r num">${fmtN(u.active_30d)}</td><td class="r num">${fmtN(u.answers)}</td><td class="r num">${fmtN(Math.round(u.answers / Math.max(1, u.students)))}</td><td>${accBar(u.correct, u.answers)}</td><td class="r num">${fmtN(u.exams)}（${fmtN(u.exams_passed)}）</td></tr>`).join("")}</table></div>`
-    : '<div class="empty">尚無學員</div>';
+  renderUnits();
+}
+
+function statCells(x){
+  return `<td class="r num">${fmtN(x.students)}</td><td class="r num">${fmtN(x.active_30d)}</td><td class="r num">${fmtN(x.answers)}</td>
+    <td class="r num">${fmtN(Math.round(x.answers / Math.max(1, x.students)))}</td><td>${accBar(x.correct, x.answers)}</td>
+    <td class="r num">${fmtN(x.exams)}（${fmtN(x.exams_passed)}）</td>`;
+}
+const STAT_HEAD = '<th class="r">學員</th><th class="r">30 天內有使用</th><th class="r">作答題數</th><th class="r">人均題數</th><th style="width:18%">正確率</th><th class="r">模擬考（及格）</th>';
+function renderUnits(){
+  const u = UNITS_OV;
+  if(!u){ $("byChannel").innerHTML = '<div class="empty">單位統計尚未啟用（請先在資料庫執行 20261212_prop_units.sql）</div>'; $("byRegion").innerHTML = ""; return; }
+  const nf = u.non_field_depts || [];
+  $("byChannel").innerHTML = `<table><tr><th>身分別</th>${STAT_HEAD}</tr>
+    ${(u.by_channel || []).map(c => `<tr><td>${esc(c.channel)}</td>${statCells(c)}</tr>`).join("")}</table>
+    ${nf.length ? `<div style="margin-top:10px;font-size:12.5px;color:var(--dim)">非外勤部門：${nf.map(d => `${esc(d.channel)}・${esc(d.dept_name)}（${d.students}）`).join("、")}</div>` : ""}`;
+  $("unitCov").textContent = `有學員的單位 ${u.units_covered} / ${u.units_total}・點區部看各單位`;
+  const units = u.by_unit || [];
+  let lastDept = null;
+  $("byRegion").innerHTML = `<div class="scroll" style="max-height:620px"><table><tr><th>部室</th><th>區部</th><th class="r">有學員單位</th>${STAT_HEAD}</tr>
+    ${(u.by_region || []).map(r => {
+      const head = `<tr class="region-row" data-region="${esc(r.region)}" style="cursor:pointer"><td>${r.dept === lastDept ? "" : esc(r.dept)}</td><td>▸ ${esc(r.region)}</td>
+        <td class="r num">${r.units_covered} / ${r.units_total}</td>${statCells(r)}</tr>`;
+      lastDept = r.dept;
+      const sub = units.filter(x => x.region === r.region).map(x => `<tr class="unit-row hidden" data-parent="${esc(r.region)}" style="background:var(--surface-2)"><td></td><td style="padding-left:24px">${esc(x.unit)}</td><td></td>${statCells(x)}</tr>`).join("");
+      return head + sub;
+    }).join("")}</table></div>`;
+  $("byRegion").querySelectorAll(".region-row").forEach(tr => tr.addEventListener("click", () => {
+    const open = tr.dataset.open !== "1"; tr.dataset.open = open ? "1" : "0";
+    tr.children[1].textContent = (open ? "▾ " : "▸ ") + tr.dataset.region;
+    $("byRegion").querySelectorAll(`.unit-row[data-parent="${CSS.escape(tr.dataset.region)}"]`).forEach(x => x.classList.toggle("hidden", !open));
+  }));
 }
 
 function trendChart(days){
@@ -344,22 +378,23 @@ function trendChart(days){
 /* ---------- 學員 ---------- */
 async function loadStudents(){
   STUDENTS = await rpc("admin_students");
-  const units = [...new Set(STUDENTS.map(s => s.unit_name))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const units = [...new Set(STUDENTS.map(s => s.region).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
   const cur = $("unitFilter").value;
-  $("unitFilter").innerHTML = '<option value="">全部單位</option>' + units.map(u => `<option ${u === cur ? "selected" : ""}>${esc(u)}</option>`).join("");
+  $("unitFilter").innerHTML = '<option value="">全部區部</option>' + units.map(u => `<option ${u === cur ? "selected" : ""}>${esc(u)}</option>`).join("");
   renderStudents();
 }
 const COLS = [
-  ["unit_name", "單位"], ["employee_id", "員編"], ["name", "姓名"], ["created_at", "首次登入"], ["last_seen_at", "最後使用"],
+  ["channel", "身分別"], ["region", "區部"], ["unit_name", "單位／部門"], ["employee_id", "員編"], ["name", "姓名"], ["created_at", "首次登入"], ["last_seen_at", "最後使用"],
   ["active_days", "使用天數", 1], ["visits", "使用次數", 1], ["answers", "作答題數", 1], ["acc", "正確率", 1],
   ["exams", "模擬考（及格）", 1], ["best_full_score", "雙科最高分", 1], ["is_active", "狀態"]
 ];
 function filtered(){
-  const q = $("q").value.trim().toLowerCase(), unit = $("unitFilter").value, st = $("statusFilter").value;
+  const q = $("q").value.trim().toLowerCase(), unit = $("unitFilter").value, st = $("statusFilter").value, ch = $("channelFilter").value;
   const now = Date.now();
   return STUDENTS.filter(s => {
-    if(unit && s.unit_name !== unit) return false;
-    if(q && ![s.name, s.employee_id, s.unit_name].some(v => String(v).toLowerCase().includes(q))) return false;
+    if(unit && (s.region || s.channel) !== unit) return false;
+    if(ch && s.channel !== ch) return false;
+    if(q && ![s.name, s.employee_id, s.unit_name, s.region, s.dept].some(v => String(v).toLowerCase().includes(q))) return false;
     const seen = s.last_seen_at ? now - new Date(s.last_seen_at).getTime() : Infinity;
     if(st === "active7" && seen > 7 * 864e5) return false;
     if(st === "idle30" && seen <= 30 * 864e5) return false;
@@ -380,7 +415,7 @@ function renderStudents(){
   $("stuCount").textContent = `共 ${rows.length} 人`;
   const head = "<tr>" + COLS.map(([k, l, r]) => `<th class="sortable ${r ? "r" : ""}" data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "<th></th></tr>";
   const body = rows.length ? rows.map(s => `<tr>
-    <td>${esc(s.unit_name)}</td><td class="num">${esc(s.employee_id)}</td><td>${esc(s.name)}</td>
+    <td>${esc(s.channel || "")}</td><td>${esc(s.region || "—")}</td><td>${esc(s.unit_name)}</td><td class="num">${esc(s.employee_id)}</td><td>${esc(s.name)}</td>
     <td class="num">${fmtDT(s.created_at)}</td><td title="${fmtDT(s.last_seen_at, true)}">${ago(s.last_seen_at)}</td>
     <td class="r num">${fmtN(s.active_days)}</td><td class="r num">${fmtN(s.visits)}</td><td class="r num">${fmtN(s.answers)}</td>
     <td class="r num">${pctTxt(s.correct, s.answers)}</td><td class="r num">${fmtN(s.exams)}（${fmtN(s.exams_passed)}）</td>
@@ -392,17 +427,17 @@ function renderStudents(){
 }
 $("stuTable").addEventListener("click", e => {
   const th = e.target.closest("th[data-k]");
-  if(th){ const k = th.dataset.k; if(sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = ["unit_name", "employee_id", "name"].includes(k) ? 1 : -1; } renderStudents(); return; }
+  if(th){ const k = th.dataset.k; if(sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = ["channel", "region", "unit_name", "employee_id", "name"].includes(k) ? 1 : -1; } renderStudents(); return; }
   const b = e.target.closest("[data-detail]");
   if(b) openDetail(b.dataset.detail);
 });
-["q", "unitFilter", "statusFilter"].forEach(id => $(id).addEventListener("input", renderStudents));
+["q", "unitFilter", "channelFilter", "statusFilter"].forEach(id => $(id).addEventListener("input", renderStudents));
 
 $("csvBtn").addEventListener("click", () => {
   const rows = filtered();
-  const head = ["單位", "員編", "姓名", "首次登入", "最後使用", "使用天數", "使用次數", "作答題數", "答對題數", "正確率", "模擬考次數", "模擬考及格", "雙科最高分", "狀態", "備註"];
+  const head = ["身分別", "部室", "區部", "單位／部門", "員編", "姓名", "首次登入", "最後使用", "使用天數", "使用次數", "作答題數", "答對題數", "正確率", "模擬考次數", "模擬考及格", "雙科最高分", "狀態", "備註"];
   const q = v => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const lines = [head.join(",")].concat(rows.map(s => [s.unit_name, s.employee_id, s.name, fmtDT(s.created_at, true), fmtDT(s.last_seen_at, true),
+  const lines = [head.join(",")].concat(rows.map(s => [s.channel || "", s.dept || "", s.region || "", s.unit_name, s.employee_id, s.name, fmtDT(s.created_at, true), fmtDT(s.last_seen_at, true),
     s.active_days, s.visits, s.answers, s.correct, pctTxt(s.correct, s.answers), s.exams, s.exams_passed, s.best_full_score == null ? "" : s.best_full_score,
     s.is_active ? "使用中" : "已停用", s.notes || ""].map(q).join(",")));
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -418,7 +453,7 @@ async function openDetail(id){
   const cats = (d.by_category || []).sort((a, b) => (CAT_ORDER.indexOf(a.category) + 99) % 99 - (CAT_ORDER.indexOf(b.category) + 99) % 99);
   $("modalRoot").innerHTML = `<div class="modal-bg" id="mbg"><div class="modal">
     <h3>${esc(s.name)} <span class="pill ${s.is_active ? "on" : "off"}">${s.is_active ? "使用中" : "已停用"}</span></h3>
-    <div class="meta">${esc(s.unit_name)}・員編 ${esc(s.employee_id)}・首次登入 ${fmtDT(s.created_at, true)}・最後使用 ${fmtDT(s.last_seen_at, true)}・裝置 ${fmtN(s.devices)} 台</div>
+    <div class="meta">${esc([s.channel, s.dept, s.region, s.unit_name].filter(Boolean).join("／"))}・員編 ${esc(s.employee_id)}・首次登入 ${fmtDT(s.created_at, true)}・最後使用 ${fmtDT(s.last_seen_at, true)}・裝置 ${fmtN(s.devices)} 台</div>
     <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
       <div class="kpi"><div class="label">使用天數</div><div class="value num">${fmtN(s.active_days)}</div><div class="sub">共 ${fmtN(s.visits)} 次</div></div>
       <div class="kpi"><div class="label">作答題數</div><div class="value num">${fmtN(s.answers)}</div><div class="sub">正確率 ${pctTxt(s.correct, s.answers)}</div></div>

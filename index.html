@@ -490,6 +490,22 @@ a.btn,a.cat-row{text-decoration:none;}
 .login-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
 .login-card .btn-block{margin-top:6px;padding:12px;font-size:15px;}
 .login-err{background:var(--danger-soft);color:var(--danger);border-radius:var(--radius-sm);padding:9px 12px;font-size:13px;margin-bottom:4px;text-align:left;}
+.lg-field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--text-dim);}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:3px;}
+.seg-btn{border:none;background:none;color:var(--text-dim);font:inherit;font-size:13px;padding:8px 2px;border-radius:6px;white-space:nowrap;}
+.seg-btn.on{background:var(--surface);color:var(--accent);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.unit-pick{position:relative;}
+.unit-pick input{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;outline:none;-webkit-user-select:text;user-select:text;}
+.unit-pick input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+.unit-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow);max-height:260px;overflow:auto;}
+.unit-opt{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-weight:400;}
+.unit-opt:last-child{border-bottom:none;}
+.unit-opt:hover,.unit-opt:active{background:var(--accent-soft);}
+.unit-opt b{color:var(--text);font-weight:500;}
+.unit-opt span{color:var(--text-faint);font-size:12px;white-space:nowrap;}
+.unit-empty{padding:10px 12px;color:var(--text-faint);font-size:13px;font-weight:400;}
+.lg-hint{font-size:12px;font-weight:400;color:var(--text-faint);min-height:1em;}
+.lg-hint.ok{color:var(--success);}
 .login-note{color:var(--text-faint);font-size:12px;line-height:1.6;margin-top:16px;}
 @media (max-width:400px){.brand{font-size:15px;gap:8px;white-space:nowrap;}.user-chip .user-name{max-width:4.5em;}}
 </style>
@@ -530,6 +546,9 @@ const PROP_BACKEND = {
   url: "https://rjfrgxusrircclwjoojb.supabase.co",      // 例：https://xxxxxxxx.supabase.co
   anonKey: "sb_publishable_emCeSdmoqnedlOudKaYzow_ETpfKnsT",  // Supabase → Project Settings → API Keys → Publishable key
 };
+/* 標準單位清單（exam-ops/units/units_master_202612.json：3 部室／26 區部／199 單位，名稱省略「通訊處」） */
+const PROP_UNITS = [["營業推展部","士林區部",["士林","天母","文林","北投","石牌","淡水","淡江","陽明","圓山"]],["營業推展部","大文區部",["木柵","永和","和興","景平","景安","景美","新店"]],["營業推展部","中山區部",["大新","仰德","仰賢","宏業","宏德","信義"]],["營業推展部","中壢區部",["中壢","平鎮","楊梅","龍潭","壢富","觀音"]],["營業推展部","宜花區部",["玉里","宜成","宜和","宜泰","宜興","花市","保吉","礁溪","羅東","羅興"]],["營業推展部","松信區部",["大安","台欣","安和","宏揚","和平","螢橋"]],["營業推展部","板橋區部",["三和","大漢","板盛","板富","板榮","重陽","新盛"]],["營業推展部","桃園區部",["八德","大園","桃一","桃揚","新桃","龜山","蘆竹"]],["營業推展部","基隆區部",["七堵","內湖","汐止","金山","信隆","南港","海昌"]],["營業推展部","新莊區部",["五股","重和","泰山","菜寮","新泰","新榮","新興","蘆洲"]],["營業推展部","樹林區部",["三峽","土城","樹昌","樹林","樹達","鶯歌"]],["業務推展部","南投區部",["名間","竹山","投欣","南投","埔里","埔欣","草屯","草欣"]],["業務推展部","員林區部",["北斗","田中","西螺","社頭","虎尾","員成","員昌","員林"]],["業務推展部","復興區部",["中欣","中泰","中嘉","中榮","五權","太平","文昌","烏日","霧峰"]],["業務推展部","惠國區部",["中昌","中南","中盛","民權","永昌","沙鹿","清水","清新"]],["業務推展部","新苗區部",["文苑","竹一","竹北","竹東","苗盛","苗富","新昌","新福","新豐","頭份"]],["業務推展部","彰化區部",["二林","秀水","和美","鹿港","鹿興","溪湖","彰市","彰昌"]],["業務推展部","豐原區部",["大甲","大雅","甲昌","東勢","潭子","豐東","豐原","豐榮"]],["業務開發部","台東區部",["東市","東昌","東勝","東鑫"]],["業務開發部","南市區部",["大誠","文和","文賢","永康","永勝","立人","安順","崇明","崇德"]],["業務開發部","南都區部",["佳里","官田","麻豆","新化","新益","新營","學甲","關廟"]],["業務開發部","屏東區部",["里港","東港","屏欣","屏揚","屏榮","恆春","潮州"]],["業務開發部","高市區部",["九如","三民","永達","前金","苓雅","高三","凱旋","新雅","鼓山"]],["業務開發部","高都區部",["仁武","岡山","阿蓮","馬公","梓官","楠梓","路竹","旗山"]],["業務開發部","雲嘉區部",["斗六","斗南","北港","民雄","白河","崙背","嘉明","嘉興"]],["業務開發部","鳳山區部",["大發","五甲","林園","金門","鳥松","福港","鳳南","鳳興"]]];
+const PROP_CHANNELS = ["外勤", "內勤", "專銷", "多元通路"];
 const PropSync = (function(){
   const enabled = !!(PROP_BACKEND.url && PROP_BACKEND.anonKey);
   const K = {auth:"pins_auth_v1", queue:"pins_sync_queue_v1", device:"pins_device_v1"};
@@ -587,8 +606,8 @@ const PropSync = (function(){
     inflight = true;
     try{
       if(!auth.token){
-        const r = await rpc("prop_login", {p_name:auth.name, p_unit:auth.unit, p_employee_id:auth.emp, p_device:device, p_user_agent:navigator.userAgent});
-        if(r && r.result === "success"){ setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id}); }
+        const r = await rpc("prop_login", {p_name:auth.name, p_unit:auth.unit, p_employee_id:auth.emp, p_device:device, p_user_agent:navigator.userAgent, p_channel:auth.channel || "外勤"});
+        if(r && r.result === "success"){ setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id, channel:r.channel || auth.channel}); }
         else if(r && r.result === "disabled"){ handleStatus("disabled"); return; }
         else return;
       }
@@ -630,16 +649,29 @@ const PropSync = (function(){
   function needsLogin(){ return enabled && !auth; }
   function viewLogin(){
     const last = load("pins_last_identity_v1", {});
+    const ch = PROP_CHANNELS.includes(last.channel) ? last.channel : "外勤";
+    const isField = ch === "外勤";
     return `
     <div class="login-wrap">
       <div class="login-card">
         <div class="brand-mark login-mark">產</div>
         <h2>產險考照練功房</h2>
-        <p class="login-sub">請輸入單位、員編、姓名開始練習。<br>下次在同一支手機不用再輸入；換手機時填一樣的三欄即可。</p>
+        <p class="login-sub">請選擇身分並填寫資料開始練習。<br>下次在同一支手機不用再輸入；換手機時填一樣的資料即可。</p>
         ${blockedMsg ? `<div class="login-err">${esc(blockedMsg)}</div>` : ""}
-        <form id="loginForm" novalidate autocomplete="on">
-          <label>單位<input id="lg-unit" name="organization" maxlength="40" placeholder="例：台南通訊處" value="${esc(last.unit)}" autocomplete="organization"></label>
-          <label>員編<input id="lg-emp" name="employee" maxlength="20" placeholder="員工編號" value="${esc(last.emp)}" autocapitalize="characters" autocomplete="off" inputmode="text"></label>
+        <form id="loginForm" novalidate autocomplete="off">
+          <div class="lg-field"><span class="lg-label">身分別</span>
+            <div class="seg" role="radiogroup" id="lg-channel">
+              ${PROP_CHANNELS.map(c=>`<button type="button" role="radio" class="seg-btn${c===ch?" on":""}" aria-checked="${c===ch}" data-ch="${c}">${c==="外勤"?"外勤業務":c}</button>`).join("")}
+            </div>
+          </div>
+          <div class="lg-field" id="lg-unit-wrap"><span class="lg-label" id="lg-unit-label">${isField?"單位（通訊處）":"部門"}</span>
+            <div class="unit-pick">
+              <input id="lg-unit" maxlength="40" placeholder="${isField?"輸入單位名稱搜尋，例：士林":"例：南區訓練中心"}" value="${esc(last.channel===ch ? last.unit : "")}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="lg-unit-list">
+              <div id="lg-unit-list" class="unit-list" role="listbox" hidden></div>
+            </div>
+            <span class="lg-hint" id="lg-unit-hint"></span>
+          </div>
+          <label>${'<span id="lg-emp-label">'}${isField?"員編（電腦編號）":"員編"}</span><input id="lg-emp" name="employee" maxlength="20" placeholder="${isField?"例：FS6546":"員工編號"}" value="${esc(last.emp)}" autocapitalize="characters" autocomplete="off" inputmode="text"></label>
           <label>姓名<input id="lg-name" name="name" maxlength="30" placeholder="王小明" value="${esc(last.name)}" autocomplete="name"></label>
           <div id="lg-msg" class="login-err" hidden></div>
           <button type="submit" id="lg-btn" class="btn btn-primary btn-block">開始練習</button>
@@ -648,38 +680,99 @@ const PropSync = (function(){
       </div>
     </div>`;
   }
+  // 單位搜尋：輸入「士林」「士林區」「斗南通」都找得到
+  const UNIT_INDEX = [];
+  PROP_UNITS.forEach(([dept, region, units])=>units.forEach(core=>UNIT_INDEX.push({dept, region, core, unit:core+"通訊處"})));
+  const normUnit = s=>String(s||"").replace(/[\s　\-－/／、,，.．]/g,"").replace(/^新光/,"");
+  function searchUnits(q){
+    const t = normUnit(q).replace(/通訊處$|通訊$|通$/,"");
+    if(!t) return [];
+    const rq = t.replace(/區部?$/,"");
+    const exact = UNIT_INDEX.filter(u=>u.core===t);
+    const byUnit = UNIT_INDEX.filter(u=>u.core.includes(t) && u.core!==t);
+    const byRegion = UNIT_INDEX.filter(u=>rq && u.region.replace("區部","").includes(rq) && !u.core.includes(t));
+    const byDept = UNIT_INDEX.filter(u=>t.length>=2 && u.dept.includes(t) && !u.core.includes(t) && !u.region.includes(rq));
+    return exact.concat(byUnit, byRegion, byDept).slice(0, 40);
+  }
+  function resolveUnit(q){
+    const v = normUnit(q);
+    return UNIT_INDEX.find(u=>u.unit===v) || UNIT_INDEX.find(u=>u.core===v.replace(/通訊處$|通$/,"")) || null;
+  }
   function bindLogin(){
     const form = document.getElementById("loginForm");
     if(!form) return;
+    let channel = (document.querySelector("#lg-channel .seg-btn.on")||{}).dataset?.ch || "外勤";
+    const unitIn = document.getElementById("lg-unit"), list = document.getElementById("lg-unit-list"), hint = document.getElementById("lg-unit-hint");
+    const showHint = ()=>{
+      if(channel!=="外勤"){ hint.textContent = ""; return; }
+      const u = resolveUnit(unitIn.value);
+      hint.textContent = u ? "✓ "+u.region+"／"+u.dept : (unitIn.value.trim() ? "請從清單選擇單位" : "");
+      hint.className = "lg-hint" + (u ? " ok" : "");
+    };
+    const closeList = ()=>{ list.hidden = true; unitIn.setAttribute("aria-expanded","false"); };
+    const openList = ()=>{
+      if(channel!=="外勤"){ closeList(); return; }
+      const res = searchUnits(unitIn.value);
+      if(!res.length){ list.innerHTML = unitIn.value.trim() ? '<div class="unit-empty">找不到這個單位，請改用其他字搜尋</div>' : ""; list.hidden = !unitIn.value.trim(); return; }
+      list.innerHTML = res.map(u=>`<div class="unit-opt" role="option" data-unit="${esc(u.unit)}"><b>${esc(u.unit)}</b><span>${esc(u.region)}／${esc(u.dept)}</span></div>`).join("");
+      list.hidden = false; unitIn.setAttribute("aria-expanded","true");
+    };
+    unitIn.addEventListener("input", ()=>{ openList(); showHint(); });
+    unitIn.addEventListener("focus", openList);
+    unitIn.addEventListener("blur", ()=>setTimeout(closeList, 150));
+    list.addEventListener("mousedown", e=>e.preventDefault());
+    list.addEventListener("click", e=>{
+      const o = e.target.closest(".unit-opt"); if(!o) return;
+      unitIn.value = o.dataset.unit; closeList(); showHint();
+      document.getElementById("lg-emp").focus();
+    });
+    document.querySelectorAll("#lg-channel .seg-btn").forEach(b=>b.addEventListener("click", ()=>{
+      if(b.dataset.ch===channel) return;
+      const wasField = channel==="外勤";
+      channel = b.dataset.ch;
+      document.querySelectorAll("#lg-channel .seg-btn").forEach(x=>{ const on = x===b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
+      const isField = channel==="外勤";
+      document.getElementById("lg-unit-label").textContent = isField ? "單位（通訊處）" : "部門";
+      unitIn.placeholder = isField ? "輸入單位名稱搜尋，例：士林" : "例：南區訓練中心";
+      document.getElementById("lg-emp-label").textContent = isField ? "員編（電腦編號）" : "員編";
+      document.getElementById("lg-emp").placeholder = isField ? "例：FS6546" : "員工編號";
+      if(wasField !== isField) unitIn.value = "";
+      closeList(); showHint();
+    }));
+    showHint();
     form.addEventListener("submit", async (ev)=>{
       ev.preventDefault();
       const clean = s=>String(s||"").replace(/　/g," ").replace(/\s+/g," ").trim();
-      const unit = clean(document.getElementById("lg-unit").value);
+      let unit = clean(document.getElementById("lg-unit").value);
       const emp = clean(document.getElementById("lg-emp").value).replace(/\s/g,"").toUpperCase();
       const name = clean(document.getElementById("lg-name").value);
       const msg = document.getElementById("lg-msg"), btn = document.getElementById("lg-btn");
       const show = t=>{ msg.textContent = t; msg.hidden = !t; };
-      if(!unit) return show("請填寫單位");
+      if(channel==="外勤"){
+        const u = resolveUnit(unit);
+        if(!u){ openList(); return show(unit ? "請從清單選擇你的單位（通訊處）" : "請填寫單位"); }
+        unit = u.unit; document.getElementById("lg-unit").value = unit;
+      }else if(!unit) return show("請填寫部門");
       if(!emp) return show("請填寫員編");
       if(!/^[A-Z0-9-]{1,20}$/.test(emp)) return show("員編只能有英文字母、數字或「-」");
       if(!name) return show("請填寫姓名");
       show(""); btn.disabled = true; btn.textContent = "登入中…";
-      save("pins_last_identity_v1", {unit, emp, name});
+      save("pins_last_identity_v1", {channel, unit, emp, name});
       try{
-        const r = await rpc("prop_login", {p_name:name, p_unit:unit, p_employee_id:emp, p_device:device, p_user_agent:navigator.userAgent});
+        const r = await rpc("prop_login", {p_name:name, p_unit:unit, p_employee_id:emp, p_device:device, p_user_agent:navigator.userAgent, p_channel:channel});
         if(r && r.result === "success"){
           blockedMsg = "";
-          setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id});
+          setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id, channel:r.channel || channel});
           flush(); render(); return;
         }
         btn.disabled = false; btn.textContent = "開始練習";
         if(r && r.result === "disabled") return show("此帳號已停用，如有疑問請洽教育訓練單位。");
-        if(r && r.result === "invalid") return show({unit:"單位格式不正確", employee_id:"員編格式不正確", name:"姓名格式不正確"}[r.field] || "資料格式不正確");
+        if(r && r.result === "invalid") return show({unit: channel==="外勤" ? "單位不在清單中，請從清單選擇" : "部門格式不正確", employee_id:"員編格式不正確", name:"姓名格式不正確", channel:"身分別不正確"}[r.field] || "資料格式不正確");
         return show("登入失敗，請稍後再試");
       }catch(err){
         // 連不上伺服器：先讓考生練習，紀錄暫存本機，之後自動補登入並上傳
         blockedMsg = "";
-        setAuth({pending:true, name, unit, emp});
+        setAuth({pending:true, name, unit, emp, channel});
         render();
       }
     });
