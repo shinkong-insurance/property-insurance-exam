@@ -2,10 +2,9 @@
 # 每天呼叫一次 rpc/keepalive 保持活躍；另外 public repo 的排程在 60 天無 repo 活動後
 # 會被 GitHub 停用，所以每月 1 號提交一次時間戳記到 .github/keepalive.txt。
 #
-# 需要的 repo variables（Settings → Secrets and variables → Actions → Variables）：
+# 連線設定（可用 repo variables 覆寫：Settings → Secrets and variables → Actions → Variables）：
 #   SUPABASE_URL       例 https://xxxxxxxx.supabase.co
 #   SUPABASE_ANON_KEY  Publishable key（與 index.html 的 PROP_BACKEND 相同，屬公開金鑰）
-# 尚未設定時，ping 會略過（不算失敗），方便後台還沒啟用前先合併本檔。
 name: supabase-keepalive
 
 on:
@@ -21,8 +20,9 @@ jobs:
     permissions:
       contents: read
     env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      # 預設值與 index.html 的 PROP_BACKEND 相同（Publishable key 屬公開金鑰）；設了 repo variables 會優先使用
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://rjfrgxusrircclwjoojb.supabase.co' }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_emCeSdmoqnedlOudKaYzow_ETpfKnsT' }}
     steps:
       - name: Call keepalive() RPC through PostgREST
         run: |
