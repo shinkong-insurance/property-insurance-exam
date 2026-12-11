@@ -1,5 +1,9 @@
 # 產險站後台：啟用與維運
 
+> **狀態：2026-12-11 已啟用。** Supabase 專案 `ShinKong Property Exam`（`rjfrgxusrircclwjoojb`，東京 ap-northeast-1），組織「Property Insurance Exam」（FREE），管理員 `admin@shinkong.edu.tw`。
+> 正式站：https://shinkong-insurance.github.io/property-insurance-exam/ ・後台：https://shinkong-insurance.github.io/property-insurance-exam/admin.html
+> 上線前先部署 `/preview/` 用假學員 ZZTEST01 實測，上線後再用 ZZTEST02 實測正式站；兩筆測試資料請在後台刪除。
+
 比照 INV 投資型站：Supabase **免費方案**、獨立組織（不在 Vinnha 組織，不計費）。
 Claude 的 Supabase 工具連不到這個專案，資料庫變更一律「Claude 準備 SQL → Eric 貼到 SQL Editor 執行」。
 
@@ -33,7 +37,7 @@ Claude 的 Supabase 工具連不到這個專案，資料庫變更一律「Claude
 2. **建表**：SQL Editor → 貼上 `supabase/migrations/20261211_prop_backend.sql` 全文 → Run。
 3. **建立管理員**：Authentication → Users → Add user → `admin@shinkong.edu.tw`＋密碼（勾 Auto Confirm）。
 4. **把網址與金鑰交給 Claude**：Project Settings → API Keys，複製 Project URL 與 **Publishable key**（`sb_publishable_…`，公開金鑰）。**不要給 Secret key。**
-5. Claude 會：填入 `index.html`／`admin.html` 的 `PROP_BACKEND` → 先部署到 `/preview/` 用假資料實測 → 刪除測試資料 → 上線正式站 → 設定 GitHub repo variables `SUPABASE_URL`、`SUPABASE_ANON_KEY`（keep-alive 用）。
+5. Claude 會：填入 `index.html`／`admin.html` 的 `PROP_BACKEND` → 先部署到 `/preview/` 用假資料實測 → 上線正式站 → 實測正式站。keep-alive workflow 已內建網址與公開金鑰預設值，不需另設 repo variables。
 
 ## 回滾
 
