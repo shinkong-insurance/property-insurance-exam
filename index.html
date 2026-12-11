@@ -472,6 +472,26 @@ a.btn,a.cat-row{text-decoration:none;}
   .q-stem{font-size:15.5px;}
   .score-hero .big-score{font-size:42px;}
 }
+
+/* ============================= LOGIN / USER CHIP ============================= */
+.topbar-right{display:flex;align-items:center;gap:8px;min-width:0;}
+.user-chip{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:var(--text-dim);}
+.user-chip .user-name{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--text);}
+.user-chip .user-out{background:none;border:1px solid var(--border);color:var(--text-dim);padding:4px 10px;border-radius:999px;font-size:12px;white-space:nowrap;}
+.user-chip .user-out:hover{color:var(--text);border-color:var(--text-faint);}
+.login-wrap{display:flex;justify-content:center;padding:12px 0 40px;}
+.login-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:28px 22px 22px;text-align:center;}
+.login-card .login-mark{width:46px;height:46px;border-radius:12px;font-size:20px;margin:0 auto 12px;}
+.login-card h2{font-family:var(--font-display);font-size:22px;}
+.login-sub{color:var(--text-dim);font-size:13.5px;line-height:1.7;margin:8px 0 18px;}
+.login-card form{display:flex;flex-direction:column;gap:12px;text-align:left;}
+.login-card label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--text-dim);}
+.login-card input{font:inherit;font-size:16px;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;outline:none;-webkit-user-select:text;user-select:text;}
+.login-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+.login-card .btn-block{margin-top:6px;padding:12px;font-size:15px;}
+.login-err{background:var(--danger-soft);color:var(--danger);border-radius:var(--radius-sm);padding:9px 12px;font-size:13px;margin-bottom:4px;text-align:left;}
+.login-note{color:var(--text-faint);font-size:12px;line-height:1.6;margin-top:16px;}
+@media (max-width:400px){.brand{font-size:15px;gap:8px;white-space:nowrap;}.user-chip .user-name{max-width:4.5em;}}
 </style>
 </head>
 <body>
@@ -482,9 +502,12 @@ a.btn,a.cat-row{text-decoration:none;}
       <span class="brand-mark">產</span>
       <span>產險考照練功房</span>
     </div>
+    <div class="topbar-right">
+    <div id="userChip" class="user-chip" hidden></div>
     <button class="theme-toggle" id="themeToggle" aria-label="切換深色／淺色模式" title="切換深色／淺色模式">
       <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
     </button>
+    </div>
   </div>
 </div>
 
@@ -492,7 +515,208 @@ a.btn,a.cat-row{text-decoration:none;}
   <main id="main"></main>
 </div>
 
-<footer class="site-footer">產險考照練功房 · 財產保險業務員資格測驗練習 · 所有紀錄僅保存在本機瀏覽器<br>© 2026 產險考照練功房。內容僅供個人備考練習使用，禁止複製、擷取、轉載或作商業用途。</footer>
+<footer class="site-footer">產險考照練功房 · 財產保險業務員資格測驗練習 · <span id="footNote">所有紀錄僅保存在本機瀏覽器</span><br>© 2026 產險考照練功房。內容僅供個人備考練習使用，禁止複製、擷取、轉載或作商業用途。</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   學員登入＋紀錄同步（後台統計用，比照 INV 投資型站）
+   - PROP_BACKEND.url 留空＝停用：網站維持原本「免登入、只存本機」
+   - 登入：單位＋員編＋姓名（三欄相同＝同一人）→ rpc/prop_login 取得 token
+   - 作答、模擬考成績先存本機佇列，再批次送 rpc/prop_log；連不上伺服器也照常練習
+   - anon key 本來就是公開金鑰，可放前端；資料表權限見 supabase/migrations
+   ============================================================ */
+const PROP_BACKEND = {
+  url: "",      // 例：https://xxxxxxxx.supabase.co
+  anonKey: "",  // Supabase → Project Settings → API Keys → Publishable key
+};
+const PropSync = (function(){
+  const enabled = !!(PROP_BACKEND.url && PROP_BACKEND.anonKey);
+  const K = {auth:"pins_auth_v1", queue:"pins_sync_queue_v1", device:"pins_device_v1"};
+  const MAX_QUEUE = 5000, BATCH_A = 200, BATCH_E = 20;
+  const load = (k, d)=>{ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } };
+  const save = (k, v)=>{ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  const esc = s=>String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const uid = ()=> (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10);
+
+  let auth = load(K.auth, null);          // {token?, name, unit, emp, pending?}
+  let queue = load(K.queue, {a:[], e:[]});
+  if(!queue || !Array.isArray(queue.a) || !Array.isArray(queue.e)) queue = {a:[], e:[]};
+  let device = load(K.device, null);
+  if(!device){ device = "d-"+uid(); save(K.device, device); }
+  let blockedMsg = "";                      // 帳號被停用時顯示
+  let inflight = false, timer = null, backoff = 0;
+
+  async function rpc(fn, body, opts){
+    opts = opts || {};
+    const ctrl = window.AbortController ? new AbortController() : null;
+    const to = ctrl ? setTimeout(()=>ctrl.abort(), opts.timeout || 12000) : null;
+    try{
+      const res = await fetch(PROP_BACKEND.url.replace(/\/$/, "")+"/rest/v1/rpc/"+fn, {
+        method:"POST",
+        headers:{"Content-Type":"application/json", "apikey":PROP_BACKEND.anonKey, "Authorization":"Bearer "+PROP_BACKEND.anonKey},
+        body: JSON.stringify(body), keepalive: !!opts.keepalive, signal: ctrl ? ctrl.signal : undefined
+      });
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      return await res.json();
+    }finally{ if(to) clearTimeout(to); }
+  }
+  function saveQueue(){
+    if(queue.a.length > MAX_QUEUE) queue.a = queue.a.slice(queue.a.length - MAX_QUEUE);
+    save(K.queue, queue);
+  }
+  function setAuth(a){ auth = a; if(a) save(K.auth, a); else { try{ localStorage.removeItem(K.auth); }catch(e){} } renderChip(); }
+
+  function handleStatus(result){
+    if(result === "disabled"){
+      blockedMsg = "此帳號已停用，如有疑問請洽教育訓練單位。";
+      setAuth(null); render(); return false;
+    }
+    if(result === "invalid"){            // 後台刪除了學員或裝置紀錄 → 請重新登入
+      setAuth(null); render(); return false;
+    }
+    return true;
+  }
+
+  // 有憑證就送佇列；只有「暫存身分」（先前連不上）就先補登入
+  async function flush(opts){
+    opts = opts || {};
+    if(!enabled || !auth || inflight) return;
+    if(!auth.token && !(queue.a.length || queue.e.length || opts.force)) return;
+    inflight = true;
+    try{
+      if(!auth.token){
+        const r = await rpc("prop_login", {p_name:auth.name, p_unit:auth.unit, p_employee_id:auth.emp, p_device:device, p_user_agent:navigator.userAgent});
+        if(r && r.result === "success"){ setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id}); }
+        else if(r && r.result === "disabled"){ handleStatus("disabled"); return; }
+        else return;
+      }
+      while(queue.a.length || queue.e.length){
+        const a = queue.a.slice(0, BATCH_A), e = queue.e.slice(0, BATCH_E);
+        const r = await rpc("prop_log", {p_token:auth.token, p_answers:a, p_exams:e}, {keepalive:opts.keepalive});
+        if(!r || !handleStatus(r.result)) return;
+        if(r.result !== "ok") return;
+        queue.a.splice(0, a.length); queue.e.splice(0, e.length); saveQueue();
+        if(opts.keepalive) break;
+      }
+      backoff = 0;
+    }catch(err){
+      backoff = Math.min((backoff || 5000) * 2, 300000);   // 連線失敗：5 秒起跳，最多 5 分鐘後再試
+      clearTimeout(timer); timer = setTimeout(()=>flush(), backoff);
+    }finally{ inflight = false; }
+  }
+  function schedule(){
+    if(!enabled) return;
+    clearTimeout(timer);
+    timer = setTimeout(()=>flush(), queue.a.length >= 20 ? 300 : 4000);
+  }
+
+  function logAnswer(q, ok, mode){
+    if(!enabled || !auth) return;
+    queue.a.push({id:uid(), q:q.id, c:q.category, m:mode || "practice", ok:!!ok, t:Date.now()});
+    saveQueue(); schedule();
+  }
+  function logExam(rec){
+    if(!enabled || !auth) return;
+    queue.e.push({id:uid(), kind:rec.mode, label:rec.label, score:rec.score,
+      max:(rec.subjects||[]).reduce((s,x)=>s+(x.maxScore||0),0), correct:rec.correct, total:rec.total,
+      passed:!!rec.passed, subjects:(rec.subjects||[]).map(x=>({label:x.label, correct:x.correct, total:x.total, score:x.score, maxScore:x.maxScore})),
+      t:rec.date || Date.now()});
+    saveQueue(); clearTimeout(timer); timer = setTimeout(()=>flush(), 300);
+  }
+
+  /* ---------- 登入畫面 ---------- */
+  function needsLogin(){ return enabled && !auth; }
+  function viewLogin(){
+    const last = load("pins_last_identity_v1", {});
+    return `
+    <div class="login-wrap">
+      <div class="login-card">
+        <div class="brand-mark login-mark">產</div>
+        <h2>產險考照練功房</h2>
+        <p class="login-sub">請輸入單位、員編、姓名開始練習。<br>下次在同一支手機不用再輸入；換手機時填一樣的三欄即可。</p>
+        ${blockedMsg ? `<div class="login-err">${esc(blockedMsg)}</div>` : ""}
+        <form id="loginForm" novalidate autocomplete="on">
+          <label>單位<input id="lg-unit" name="organization" maxlength="40" placeholder="例：台南通訊處" value="${esc(last.unit)}" autocomplete="organization"></label>
+          <label>員編<input id="lg-emp" name="employee" maxlength="20" placeholder="員工編號" value="${esc(last.emp)}" autocapitalize="characters" autocomplete="off" inputmode="text"></label>
+          <label>姓名<input id="lg-name" name="name" maxlength="30" placeholder="王小明" value="${esc(last.name)}" autocomplete="name"></label>
+          <div id="lg-msg" class="login-err" hidden></div>
+          <button type="submit" id="lg-btn" class="btn btn-primary btn-block">開始練習</button>
+        </form>
+        <p class="login-note">資料僅供新光人壽教育訓練單位統計練習情形使用；錯題本、收藏與進度仍存在本機。</p>
+      </div>
+    </div>`;
+  }
+  function bindLogin(){
+    const form = document.getElementById("loginForm");
+    if(!form) return;
+    form.addEventListener("submit", async (ev)=>{
+      ev.preventDefault();
+      const clean = s=>String(s||"").replace(/　/g," ").replace(/\s+/g," ").trim();
+      const unit = clean(document.getElementById("lg-unit").value);
+      const emp = clean(document.getElementById("lg-emp").value).replace(/\s/g,"").toUpperCase();
+      const name = clean(document.getElementById("lg-name").value);
+      const msg = document.getElementById("lg-msg"), btn = document.getElementById("lg-btn");
+      const show = t=>{ msg.textContent = t; msg.hidden = !t; };
+      if(!unit) return show("請填寫單位");
+      if(!emp) return show("請填寫員編");
+      if(!/^[A-Z0-9-]{1,20}$/.test(emp)) return show("員編只能有英文字母、數字或「-」");
+      if(!name) return show("請填寫姓名");
+      show(""); btn.disabled = true; btn.textContent = "登入中…";
+      save("pins_last_identity_v1", {unit, emp, name});
+      try{
+        const r = await rpc("prop_login", {p_name:name, p_unit:unit, p_employee_id:emp, p_device:device, p_user_agent:navigator.userAgent});
+        if(r && r.result === "success"){
+          blockedMsg = "";
+          setAuth({token:r.token, name:r.name, unit:r.unit_name, emp:r.employee_id});
+          flush(); render(); return;
+        }
+        btn.disabled = false; btn.textContent = "開始練習";
+        if(r && r.result === "disabled") return show("此帳號已停用，如有疑問請洽教育訓練單位。");
+        if(r && r.result === "invalid") return show({unit:"單位格式不正確", employee_id:"員編格式不正確", name:"姓名格式不正確"}[r.field] || "資料格式不正確");
+        return show("登入失敗，請稍後再試");
+      }catch(err){
+        // 連不上伺服器：先讓考生練習，紀錄暫存本機，之後自動補登入並上傳
+        blockedMsg = "";
+        setAuth({pending:true, name, unit, emp});
+        render();
+      }
+    });
+  }
+
+  /* ---------- 右上角學員名稱 ---------- */
+  function renderChip(){
+    const host = document.getElementById("userChip");
+    if(!host) return;
+    if(!enabled || !auth){ host.innerHTML = ""; host.hidden = true; return; }
+    host.hidden = false;
+    host.innerHTML = `<span class="user-name" title="${esc(auth.unit)}・${esc(auth.emp)}">${esc(auth.name)}</span><button type="button" class="user-out" id="logoutBtn">登出</button>`;
+    document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+      if(!confirm("確定要登出嗎？\n本機的錯題本、收藏與學習進度會保留在這支手機。")) return;
+      await flush();
+      setAuth(null); render();
+    });
+  }
+
+  function init(){
+    if(!enabled) return;
+    const foot = document.getElementById("footNote");
+    if(foot) foot.textContent = "登入後練習紀錄會同步供教育訓練單位統計";
+    renderChip();
+    if(auth && auth.token){
+      rpc("prop_ping", {p_token:auth.token}).then(r=>{ if(r) handleStatus(r.result); flush(); }).catch(()=>schedule());
+    }else if(auth){
+      flush({force:true});
+    }
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") flush({keepalive:true}); });
+    window.addEventListener("online", ()=>flush({force:true}));
+  }
+
+  return {enabled, needsLogin, viewLogin, bindLogin, logAnswer, logExam, init, flush,
+          _state:()=>({auth, queue, device})};
+})();
+</script>
 
 <script>
 "use strict";
@@ -500,8 +724,9 @@ a.btn,a.cat-row{text-decoration:none;}
    LIGHTWEIGHT CONTENT-PROTECTION DETERRENTS
    (deters casual copying only — not a real access-control mechanism)
    ============================================================ */
-document.addEventListener("contextmenu", e => e.preventDefault());
-document.addEventListener("selectstart", e => e.preventDefault());
+const isFormField = e => !!(e.target && e.target.closest && e.target.closest("input,textarea"));
+document.addEventListener("contextmenu", e => { if(!isFormField(e)) e.preventDefault(); });
+document.addEventListener("selectstart", e => { if(!isFormField(e)) e.preventDefault(); });
 document.addEventListener("dragstart", e => e.preventDefault());
 document.addEventListener("copy", e => e.preventDefault());
 document.addEventListener("keydown", e => {
@@ -592,7 +817,8 @@ function ensureProgress(catKey){
   if(!progress[catKey]) progress[catKey] = {attempted:0, correct:0};
   return progress[catKey];
 }
-function recordAnswer(q, isCorrect){
+function recordAnswer(q, isCorrect, mode){
+  PropSync.logAnswer(q, isCorrect, mode || (SESSION && SESSION.mode) || "practice");
   const p = ensureProgress(q.category);
   p.attempted++; if(isCorrect) p.correct++;
   saveJSON(LS.progress, progress);
@@ -693,6 +919,11 @@ function render(){
   const parts = hash.split("/").filter(Boolean);
   const main = document.getElementById("main");
   window.scrollTo(0,0);
+  if(PropSync.needsLogin()){
+    main.innerHTML = '<div class="view">'+PropSync.viewLogin()+'</div>';
+    PropSync.bindLogin();
+    return;
+  }
   let html = "";
   try{
     if(parts.length===0 || parts[0]==="home") html = viewHome();
@@ -745,7 +976,7 @@ function viewHome(){
   <section class="ticket">
     <div class="ticket-eyebrow">PROPERTY &amp; CASUALTY INSURANCE · 資格測驗練習</div>
     <h1>產險考照練功房</h1>
-    <p class="sub">財產保險業務員資格測驗題庫練習。八大類、共 ${QUESTIONS.length} 題，題題附答案解析，含全真模擬考、錯題本與學習進度追蹤，僅在此瀏覽器本機記錄。</p>
+    <p class="sub">財產保險業務員資格測驗題庫練習。八大類、共 ${QUESTIONS.length} 題，題題附答案解析，含全真模擬考、錯題本與學習進度追蹤${PropSync.enabled ? "。" : "，僅在此瀏覽器本機記錄。"}</p>
     <div class="ticket-stats">
       <div class="tstat"><b class="tabular">${QUESTIONS.length}</b><span>題庫總數</span></div>
       <div class="tstat"><b class="tabular">${stats.acc}%</b><span>累計正確率</span></div>
@@ -1495,7 +1726,7 @@ function finishExamSubject(auto){
     const picked = subj.answers[id];
     const isCorrect = picked === q.answer;
     if(isCorrect) correct++;
-    recordAnswer(q, isCorrect);
+    recordAnswer(q, isCorrect, "exam-"+EXAM.kind);
   });
   const score = correct * subj.pointsPer;
   EXAM.results.push({label:subj.label, correct, total:subj.ids.length, score, maxScore: subj.ids.length*subj.pointsPer, auto});
@@ -1520,6 +1751,7 @@ function finishExamSubject(auto){
     };
     records.push(rec);
     saveJSON(LS.records, records);
+    PropSync.logExam(rec);
     EXAM.finished = true;
     EXAM.lastRecord = rec;
     go("#/exam-result");
@@ -1711,6 +1943,7 @@ document.addEventListener("click", (e)=>{
   else if(act==="cards-restart"){ CARD_STATE = null; render(); }
 });
 
+PropSync.init();
 render();
 </script>
 </body>

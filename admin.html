@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>後台管理 — 產險考照練功房</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23B9791E'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='serif'%3E產%3C/text%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#EEF0F5; --surface:#fff; --surface-2:#F5F6FA; --border:#DBDFE9;
+  --text:#1A2030; --dim:#5B6478; --faint:#8992A6;
+  --accent:#B9791E; --accent-soft:#F3E4C6; --success:#2F8F63; --success-soft:#DFF3E9;
+  --danger:#C94A3B; --danger-soft:#FBE4E0; --info:#3B6FB6;
+  --shadow:0 1px 2px rgba(23,29,45,.06), 0 8px 24px -12px rgba(23,29,45,.16);
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;}
+button{font:inherit;cursor:pointer;}
+input,select{font:inherit;}
+.num{font-variant-numeric:tabular-nums;font-family:'JetBrains Mono',Consolas,monospace;}
+.hidden{display:none!important;}
+
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:30px 26px;width:100%;max-width:380px;}
+.login-card h1{font-size:20px;margin-bottom:4px;}
+.login-card p{color:var(--dim);font-size:13px;margin-bottom:18px;}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:13px;color:var(--dim);font-weight:500;}
+.field input,.field select,.toolbar input,.toolbar select{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:9px 11px;color:var(--text);outline:none;}
+.field input:focus,.toolbar input:focus,.toolbar select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+.btn{border:1px solid transparent;border-radius:8px;padding:8px 14px;font-weight:500;background:var(--surface-2);color:var(--text);white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{filter:brightness(1.06);}
+.btn-ghost{background:none;border-color:var(--border);}
+.btn-ghost:hover{border-color:var(--faint);}
+.btn-sm{padding:4px 10px;font-size:12px;}
+.btn-danger{background:none;border-color:var(--danger);color:var(--danger);}
+.btn-block{width:100%;padding:11px;}
+.err{background:var(--danger-soft);color:var(--danger);border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:12px;}
+.note{background:var(--accent-soft);color:#6b4510;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-top:14px;line-height:1.7;}
+
+/* layout */
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;}
+.hd{max-width:1180px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:12px;}
+.mark{width:32px;height:32px;border-radius:9px;background:linear-gradient(155deg,var(--accent),#a5503a);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-family:serif;flex:none;}
+.hd h1{font-size:17px;flex:1;}
+.hd .who{color:var(--dim);font-size:12.5px;}
+.tabs{max-width:1180px;margin:0 auto;padding:0 18px;display:flex;gap:4px;}
+.tab{background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;color:var(--dim);font-weight:500;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+main{max-width:1180px;margin:0 auto;padding:18px;}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;}
+.toolbar .grow{flex:1;}
+.updated{color:var(--faint);font-size:12px;}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);}
+.kpi .label{color:var(--dim);font-size:12.5px;}
+.kpi .value{font-size:26px;font-weight:700;margin-top:2px;}
+.kpi .sub{color:var(--faint);font-size:12px;margin-top:2px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media (max-width:860px){.grid2{grid-template-columns:1fr;}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:14px;overflow:hidden;}
+.card h2{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.card h2 small{color:var(--faint);font-weight:400;font-size:12px;}
+.empty{color:var(--faint);font-size:13px;padding:14px 0;text-align:center;}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{padding:8px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;}
+th{color:var(--dim);font-weight:500;font-size:12px;background:var(--surface-2);position:sticky;top:0;white-space:nowrap;}
+th.sortable{cursor:pointer;user-select:none;}
+th.sortable:hover{color:var(--text);}
+td.r,th.r{text-align:right;}
+tr:hover td{background:#FBFBFD;}
+.scroll{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:10px;}
+.scroll table th{border-bottom:1px solid var(--border);}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;min-width:80px;}
+.bar span{display:block;height:100%;background:var(--accent);border-radius:99px;}
+.bar.good span{background:var(--success);}
+.bar.bad span{background:var(--danger);}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:500;}
+.pill.on{background:var(--success-soft);color:var(--success);}
+.pill.off{background:var(--danger-soft);color:var(--danger);}
+.qtext{max-width:520px;}
+.qtext .stem{font-size:13px;}
+.qtext .ans{color:var(--faint);font-size:12px;margin-top:2px;}
+.chart{width:100%;height:auto;display:block;}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--dim);margin-top:6px;}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(15,20,30,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;z-index:20;overflow:auto;}
+.modal{background:var(--surface);border-radius:14px;width:100%;max-width:760px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.modal h3{font-size:17px;margin-bottom:2px;}
+.modal .meta{color:var(--dim);font-size:12.5px;margin-bottom:14px;}
+.modal h4{font-size:13.5px;margin:14px 0 6px;}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A2030;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:30;}
+</style>
+</head>
+<body>
+
+<!-- ============ 登入 ============ -->
+<div id="login">
+  <div class="login-card">
+    <div class="mark" style="margin-bottom:12px;">產</div>
+    <h1>後台管理系統</h1>
+    <p>產險考照練功房 · 練習統計與學員管理</p>
+    <div id="loginErr" class="err hidden"></div>
+    <form id="loginForm">
+      <label class="field">管理員 Email<input id="email" type="email" autocomplete="username" required></label>
+      <label class="field">密碼<input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">登入</button>
+    </form>
+    <div id="cfgNote" class="note hidden">尚未設定資料庫連線：請在本檔與 index.html 的 <b>PROP_BACKEND</b> 填入 Supabase 專案網址與 Publishable key。</div>
+  </div>
+</div>
+
+<!-- ============ 後台 ============ -->
+<div id="app" class="hidden">
+  <header>
+    <div class="hd">
+      <div class="mark">產</div>
+      <h1>後台管理 — 產險考照練功房</h1>
+      <span class="who" id="who"></span>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn">登出</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="overview">📊 使用統計</button>
+      <button class="tab" data-tab="students">👥 學員</button>
+      <button class="tab" data-tab="questions">❗ 易錯題</button>
+    </div>
+  </header>
+  <main>
+    <!-- 使用統計 -->
+    <section id="tab-overview">
+      <div class="toolbar">
+        <label>期間
+          <select id="days">
+            <option value="7">近 7 天</option>
+            <option value="30" selected>近 30 天</option>
+            <option value="90">近 90 天</option>
+          </select>
+        </label>
+        <span class="grow"></span>
+        <span class="updated" id="updated"></span>
+        <button class="btn btn-ghost btn-sm" id="refreshBtn">重新整理</button>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <h2>每日使用趨勢 <small id="trendNote"></small></h2>
+        <div id="trend"></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>各類別練習 <small>全部期間</small></h2><div id="byCat"></div></div>
+        <div class="card"><h2>模擬考成績 <small>全部期間</small></h2><div id="byExam"></div><h2 style="margin-top:16px;">練習方式</h2><div id="byMode"></div></div>
+      </div>
+      <div class="card"><h2>各單位統計 <small>全部期間</small></h2><div id="byUnit"></div></div>
+    </section>
+
+    <!-- 學員 -->
+    <section id="tab-students" class="hidden">
+      <div class="toolbar">
+        <input id="q" placeholder="搜尋姓名、員編、單位" style="min-width:220px;">
+        <select id="unitFilter"><option value="">全部單位</option></select>
+        <select id="statusFilter">
+          <option value="">全部狀態</option>
+          <option value="active7">7 天內有使用</option>
+          <option value="idle30">超過 30 天沒使用</option>
+          <option value="never">登入後沒有作答</option>
+          <option value="off">已停用</option>
+        </select>
+        <span class="grow"></span>
+        <span class="updated" id="stuCount"></span>
+        <button class="btn btn-ghost btn-sm" id="csvBtn">匯出 CSV</button>
+      </div>
+      <div class="scroll"><table id="stuTable"></table></div>
+    </section>
+
+    <!-- 易錯題 -->
+    <section id="tab-questions" class="hidden">
+      <div class="card">
+        <h2>錯誤率最高的題目 <small>至少 5 人次作答；可作為上課加強重點</small></h2>
+        <div id="hardQs"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+/* 與 index.html 的 PROP_BACKEND 相同（Publishable / anon key 為公開金鑰，可放前端） */
+const PROP_BACKEND = {
+  url: "",
+  anonKey: "",
+};
+const CAT_ORDER = ["財產保險法規","火災保險","汽車保險","責任保險","傷害保險","健康保險","工程保險","運輸保險"];
+const MODE_LABEL = {
+  "practice":"分類練習", "sec-practice":"講義小節練習", "sec-feat-practice":"小節精選題", "feat-practice":"精選題整卷",
+  "review-wrong":"錯題複習", "review-fav":"收藏複習", "law-practice":"法規已修正題",
+  "exam-full":"模擬考（雙科）", "exam-practical":"模擬考（實務）", "exam-regulation":"模擬考（法規）"
+};
+const EXAM_LABEL = {full:"雙科完整模擬考", practical:"產險實務單科", regulation:"產險法規單科"};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtN = n => Number(n || 0).toLocaleString("zh-TW");
+const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+const pctTxt = (a, b) => b ? pct(a, b) + "%" : "—";
+const toast = t => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); };
+function fmtDT(ts, withTime){
+  if(!ts) return "—";
+  const d = new Date(ts); const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "/" + p(d.getMonth() + 1) + "/" + p(d.getDate()) + (withTime ? " " + p(d.getHours()) + ":" + p(d.getMinutes()) : "");
+}
+function ago(ts){
+  if(!ts) return "—";
+  const m = (Date.now() - new Date(ts).getTime()) / 60000;
+  if(m < 60) return Math.max(1, Math.round(m)) + " 分鐘前";
+  if(m < 1440) return Math.round(m / 60) + " 小時前";
+  if(m < 1440 * 60) return Math.round(m / 1440) + " 天前";
+  return fmtDT(ts);
+}
+function accBar(c, n){
+  const v = pct(c, n);
+  if(v == null) return '<span style="color:var(--faint)">—</span>';
+  const cls = v >= 70 ? "good" : v < 50 ? "bad" : "";
+  return `<div style="display:flex;align-items:center;gap:8px;"><div class="bar ${cls}" style="flex:1"><span style="width:${v}%"></span></div><span class="num" style="width:38px;text-align:right">${v}%</span></div>`;
+}
+
+const configured = !!(PROP_BACKEND.url && PROP_BACKEND.anonKey);
+const sb = configured ? supabase.createClient(PROP_BACKEND.url, PROP_BACKEND.anonKey) : null;
+let STUDENTS = [], OVERVIEW = null, QBANK = null, sortKey = "last_seen_at", sortDir = -1;
+
+/* ---------- 登入 ---------- */
+if(!configured){ $("cfgNote").classList.remove("hidden"); $("loginBtn").disabled = true; }
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = $("loginErr"); err.classList.add("hidden");
+  $("loginBtn").disabled = true; $("loginBtn").textContent = "登入中…";
+  const { data, error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  $("loginBtn").disabled = false; $("loginBtn").textContent = "登入";
+  if(error){ err.textContent = "登入失敗：" + (error.message === "Invalid login credentials" ? "帳號或密碼錯誤" : error.message); err.classList.remove("hidden"); return; }
+  enter(data.user.email);
+});
+$("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+async function enter(email){
+  $("who").textContent = email;
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  try{
+    await Promise.all([loadOverview(), loadStudents()]);
+  }catch(e){
+    if(/not authorized/.test(e.message || "")){
+      document.querySelector("main").innerHTML = '<div class="card"><div class="err">此帳號不是管理員，無法查看資料。請改用管理員帳號登入。</div></div>';
+    }else toast("讀取失敗：" + (e.message || e));
+  }
+}
+if(configured){
+  sb.auth.getSession().then(({ data }) => { if(data && data.session) enter(data.session.user.email); });
+}
+
+/* ---------- 分頁 ---------- */
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+  ["overview", "students", "questions"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  if(b.dataset.tab === "questions") renderHardQs();
+}));
+
+/* ---------- 使用統計 ---------- */
+async function rpc(fn, args){
+  const { data, error } = await sb.rpc(fn, args || {});
+  if(error) throw new Error(error.message);
+  return data;
+}
+async function loadOverview(){
+  OVERVIEW = await rpc("admin_overview", { p_days: Number($("days").value) });
+  $("updated").textContent = "更新於 " + fmtDT(Date.now(), true);
+  renderOverview();
+}
+$("days").addEventListener("change", () => loadOverview().catch(e => toast(e.message)));
+$("refreshBtn").addEventListener("click", () => Promise.all([loadOverview(), loadStudents()]).then(() => toast("已更新")).catch(e => toast(e.message)));
+
+function renderOverview(){
+  const o = OVERVIEW, t = o.totals;
+  const days = o.daily || [];
+  const sum = k => days.reduce((a, d) => a + Number(d[k] || 0), 0);
+  const k = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value num">${value}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
+  $("kpis").innerHTML = [
+    k("學員人數", fmtN(t.students), `近 7 天新增 ${fmtN(t.new_7d)}${t.disabled ? "・停用 " + fmtN(t.disabled) : ""}`),
+    k("今日使用人數", fmtN(t.active_today), `7 天 ${fmtN(t.active_7d)}・30 天 ${fmtN(t.active_30d)}`),
+    k("使用次數（開站）", fmtN(sum("visits")), `期間內・累計 ${fmtN(t.visits)}`),
+    k("作答題數", fmtN(sum("answers")), `期間內・累計 ${fmtN(t.answers)}`),
+    k("累計正確率", pctTxt(t.correct, t.answers), `答對 ${fmtN(t.correct)} 題`),
+    k("模擬考次數", fmtN(sum("exams")), `累計 ${fmtN(t.exams)}・及格率 ${pctTxt(t.exams_passed, t.exams)}`),
+  ].join("");
+  $("trendNote").textContent = `${days.length ? fmtDT(days[0].day) + " – " + fmtDT(days[days.length - 1].day) : ""}（台灣日期）`;
+  $("trend").innerHTML = trendChart(days);
+
+  const cats = (o.by_category || []).slice().sort((a, b) => (CAT_ORDER.indexOf(a.category) + 99) % 99 - (CAT_ORDER.indexOf(b.category) + 99) % 99);
+  $("byCat").innerHTML = cats.length ? `<table><tr><th>類別</th><th class="r">作答</th><th class="r">人數</th><th style="width:40%">正確率</th></tr>
+    ${cats.map(c => `<tr><td>${esc(c.category)}</td><td class="r num">${fmtN(c.answers)}</td><td class="r num">${fmtN(c.students)}</td><td>${accBar(c.correct, c.answers)}</td></tr>`).join("")}</table>`
+    : '<div class="empty">尚無作答紀錄</div>';
+
+  const ex = o.exams_by_kind || [];
+  $("byExam").innerHTML = ex.length ? `<table><tr><th>類型</th><th class="r">次數</th><th class="r">平均分</th><th style="width:38%">及格率</th></tr>
+    ${["full", "practical", "regulation"].map(kd => ex.find(x => x.kind === kd)).filter(Boolean).map(x => `<tr><td>${EXAM_LABEL[x.kind] || esc(x.kind)}</td><td class="r num">${fmtN(x.n)}</td><td class="r num">${x.avg_score} / ${x.max_score}</td><td>${accBar(x.passed, x.n)}</td></tr>`).join("")}</table>`
+    : '<div class="empty">尚無模擬考紀錄</div>';
+
+  const modes = o.by_mode || []; const mt = modes.reduce((a, m) => a + Number(m.answers), 0);
+  $("byMode").innerHTML = modes.length ? `<table>${modes.map(m => `<tr><td>${esc(MODE_LABEL[m.mode] || m.mode)}</td><td class="r num">${fmtN(m.answers)} 題</td><td class="r num" style="width:60px">${pctTxt(m.answers, mt)}</td></tr>`).join("")}</table>`
+    : '<div class="empty">—</div>';
+
+  const units = o.by_unit || [];
+  $("byUnit").innerHTML = units.length ? `<div class="scroll" style="max-height:420px"><table><tr><th>單位</th><th class="r">學員</th><th class="r">30 天內有使用</th><th class="r">作答題數</th><th class="r">人均題數</th><th style="width:22%">正確率</th><th class="r">模擬考（及格）</th></tr>
+    ${units.map(u => `<tr><td>${esc(u.unit_name)}</td><td class="r num">${fmtN(u.students)}</td><td class="r num">${fmtN(u.active_30d)}</td><td class="r num">${fmtN(u.answers)}</td><td class="r num">${fmtN(Math.round(u.answers / Math.max(1, u.students)))}</td><td>${accBar(u.correct, u.answers)}</td><td class="r num">${fmtN(u.exams)}（${fmtN(u.exams_passed)}）</td></tr>`).join("")}</table></div>`
+    : '<div class="empty">尚無學員</div>';
+}
+
+function trendChart(days){
+  if(!days.length) return '<div class="empty">—</div>';
+  const W = 1100, H = 220, L = 44, R = 44, T = 14, B = 28;
+  const n = days.length, bw = (W - L - R) / n;
+  const maxA = Math.max(10, ...days.map(d => d.answers));
+  const maxP = Math.max(5, ...days.map(d => d.active));
+  const y1 = v => T + (H - T - B) * (1 - v / maxA);
+  const y2 = v => T + (H - T - B) * (1 - v / maxP);
+  const bars = days.map((d, i) => `<rect x="${L + i * bw + bw * 0.15}" y="${y1(d.answers)}" width="${bw * 0.7}" height="${H - B - y1(d.answers)}" rx="2" fill="#E3C38E"><title>${d.day}：作答 ${d.answers} 題、使用 ${d.active} 人、${d.visits} 次、模擬考 ${d.exams} 次</title></rect>`).join("");
+  const pts = days.map((d, i) => `${L + i * bw + bw / 2},${y2(d.active)}`).join(" ");
+  const dots = days.map((d, i) => `<circle cx="${L + i * bw + bw / 2}" cy="${y2(d.active)}" r="${n > 45 ? 1.8 : 3}" fill="#3B6FB6"><title>${d.day}：${d.active} 人</title></circle>`).join("");
+  const step = Math.ceil(n / 10);
+  const xl = days.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${L + i * bw + bw / 2}" y="${H - 8}" font-size="11" text-anchor="middle" fill="#8992A6">${d.day.slice(5).replace("-", "/")}</text>` : "").join("");
+  const grid = [0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${T + (H - T - B) * (1 - f)}" y2="${T + (H - T - B) * (1 - f)}" stroke="#E6E9F0"/>
+    <text x="${L - 6}" y="${T + (H - T - B) * (1 - f) + 4}" font-size="11" text-anchor="end" fill="#B9791E">${Math.round(maxA * f)}</text>
+    <text x="${W - R + 6}" y="${T + (H - T - B) * (1 - f) + 4}" font-size="11" fill="#3B6FB6">${Math.round(maxP * f)}</text>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="每日作答題數與使用人數">${grid}${bars}<polyline points="${pts}" fill="none" stroke="#3B6FB6" stroke-width="2"/>${dots}${xl}</svg>
+    <div class="legend"><span><i style="background:#E3C38E"></i>作答題數（左軸）</span><span><i style="background:#3B6FB6"></i>使用人數（右軸）</span></div>`;
+}
+
+/* ---------- 學員 ---------- */
+async function loadStudents(){
+  STUDENTS = await rpc("admin_students");
+  const units = [...new Set(STUDENTS.map(s => s.unit_name))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const cur = $("unitFilter").value;
+  $("unitFilter").innerHTML = '<option value="">全部單位</option>' + units.map(u => `<option ${u === cur ? "selected" : ""}>${esc(u)}</option>`).join("");
+  renderStudents();
+}
+const COLS = [
+  ["unit_name", "單位"], ["employee_id", "員編"], ["name", "姓名"], ["created_at", "首次登入"], ["last_seen_at", "最後使用"],
+  ["active_days", "使用天數", 1], ["visits", "使用次數", 1], ["answers", "作答題數", 1], ["acc", "正確率", 1],
+  ["exams", "模擬考（及格）", 1], ["best_full_score", "雙科最高分", 1], ["is_active", "狀態"]
+];
+function filtered(){
+  const q = $("q").value.trim().toLowerCase(), unit = $("unitFilter").value, st = $("statusFilter").value;
+  const now = Date.now();
+  return STUDENTS.filter(s => {
+    if(unit && s.unit_name !== unit) return false;
+    if(q && ![s.name, s.employee_id, s.unit_name].some(v => String(v).toLowerCase().includes(q))) return false;
+    const seen = s.last_seen_at ? now - new Date(s.last_seen_at).getTime() : Infinity;
+    if(st === "active7" && seen > 7 * 864e5) return false;
+    if(st === "idle30" && seen <= 30 * 864e5) return false;
+    if(st === "never" && Number(s.answers) > 0) return false;
+    if(st === "off" && s.is_active) return false;
+    return true;
+  }).map(s => Object.assign({}, s, { acc: Number(s.answers) ? s.correct / s.answers : -1 }))
+    .sort((a, b) => {
+      let x = a[sortKey], y = b[sortKey];
+      if(x == null) x = sortDir > 0 ? Infinity : -Infinity;
+      if(y == null) y = sortDir > 0 ? Infinity : -Infinity;
+      if(typeof x === "string" && typeof y === "string") return x.localeCompare(y, "zh-Hant") * sortDir;
+      return (Number(x) > Number(y) ? 1 : Number(x) < Number(y) ? -1 : 0) * sortDir;
+    });
+}
+function renderStudents(){
+  const rows = filtered();
+  $("stuCount").textContent = `共 ${rows.length} 人`;
+  const head = "<tr>" + COLS.map(([k, l, r]) => `<th class="sortable ${r ? "r" : ""}" data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "<th></th></tr>";
+  const body = rows.length ? rows.map(s => `<tr>
+    <td>${esc(s.unit_name)}</td><td class="num">${esc(s.employee_id)}</td><td>${esc(s.name)}</td>
+    <td class="num">${fmtDT(s.created_at)}</td><td title="${fmtDT(s.last_seen_at, true)}">${ago(s.last_seen_at)}</td>
+    <td class="r num">${fmtN(s.active_days)}</td><td class="r num">${fmtN(s.visits)}</td><td class="r num">${fmtN(s.answers)}</td>
+    <td class="r num">${pctTxt(s.correct, s.answers)}</td><td class="r num">${fmtN(s.exams)}（${fmtN(s.exams_passed)}）</td>
+    <td class="r num">${s.best_full_score == null ? "—" : s.best_full_score}</td>
+    <td>${s.is_active ? '<span class="pill on">使用中</span>' : '<span class="pill off">已停用</span>'}</td>
+    <td><button class="btn btn-ghost btn-sm" data-detail="${s.id}">詳細</button></td></tr>`).join("")
+    : `<tr><td colspan="${COLS.length + 1}" class="empty">沒有符合的學員</td></tr>`;
+  $("stuTable").innerHTML = head + body;
+}
+$("stuTable").addEventListener("click", e => {
+  const th = e.target.closest("th[data-k]");
+  if(th){ const k = th.dataset.k; if(sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = ["unit_name", "employee_id", "name"].includes(k) ? 1 : -1; } renderStudents(); return; }
+  const b = e.target.closest("[data-detail]");
+  if(b) openDetail(b.dataset.detail);
+});
+["q", "unitFilter", "statusFilter"].forEach(id => $(id).addEventListener("input", renderStudents));
+
+$("csvBtn").addEventListener("click", () => {
+  const rows = filtered();
+  const head = ["單位", "員編", "姓名", "首次登入", "最後使用", "使用天數", "使用次數", "作答題數", "答對題數", "正確率", "模擬考次數", "模擬考及格", "雙科最高分", "狀態", "備註"];
+  const q = v => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [head.join(",")].concat(rows.map(s => [s.unit_name, s.employee_id, s.name, fmtDT(s.created_at, true), fmtDT(s.last_seen_at, true),
+    s.active_days, s.visits, s.answers, s.correct, pctTxt(s.correct, s.answers), s.exams, s.exams_passed, s.best_full_score == null ? "" : s.best_full_score,
+    s.is_active ? "使用中" : "已停用", s.notes || ""].map(q).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "產險學員練習統計_" + fmtDT(Date.now()).replace(/\//g, "") + ".csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+async function openDetail(id){
+  const s = STUDENTS.find(x => x.id === id); if(!s) return;
+  let d;
+  try{ d = await rpc("admin_student_detail", { p_student: id }); }catch(e){ return toast(e.message); }
+  const cats = (d.by_category || []).sort((a, b) => (CAT_ORDER.indexOf(a.category) + 99) % 99 - (CAT_ORDER.indexOf(b.category) + 99) % 99);
+  $("modalRoot").innerHTML = `<div class="modal-bg" id="mbg"><div class="modal">
+    <h3>${esc(s.name)} <span class="pill ${s.is_active ? "on" : "off"}">${s.is_active ? "使用中" : "已停用"}</span></h3>
+    <div class="meta">${esc(s.unit_name)}・員編 ${esc(s.employee_id)}・首次登入 ${fmtDT(s.created_at, true)}・最後使用 ${fmtDT(s.last_seen_at, true)}・裝置 ${fmtN(s.devices)} 台</div>
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      <div class="kpi"><div class="label">使用天數</div><div class="value num">${fmtN(s.active_days)}</div><div class="sub">共 ${fmtN(s.visits)} 次</div></div>
+      <div class="kpi"><div class="label">作答題數</div><div class="value num">${fmtN(s.answers)}</div><div class="sub">正確率 ${pctTxt(s.correct, s.answers)}</div></div>
+      <div class="kpi"><div class="label">模擬考</div><div class="value num">${fmtN(s.exams)}</div><div class="sub">及格 ${fmtN(s.exams_passed)} 次</div></div>
+      <div class="kpi"><div class="label">雙科最高分</div><div class="value num">${s.best_full_score == null ? "—" : s.best_full_score}</div><div class="sub">合格 140 分</div></div>
+    </div>
+    <h4>各類別正確率</h4>
+    ${cats.length ? `<table>${cats.map(c => `<tr><td style="width:30%">${esc(c.category)}</td><td class="r num" style="width:15%">${fmtN(c.answers)} 題</td><td>${accBar(c.correct, c.answers)}</td></tr>`).join("")}</table>` : '<div class="empty">尚無作答</div>'}
+    <h4>模擬考紀錄（最近 30 次）</h4>
+    ${(d.exams || []).length ? `<table><tr><th>時間</th><th>類型</th><th class="r">分數</th><th class="r">答對</th><th>結果</th></tr>${d.exams.map(x => `<tr><td class="num">${fmtDT(x.taken_at, true)}</td><td>${EXAM_LABEL[x.kind] || esc(x.kind)}</td><td class="r num">${x.score} / ${x.max_score}</td><td class="r num">${x.correct} / ${x.total}</td><td>${x.passed ? '<span class="pill on">合格</span>' : '<span class="pill off">未合格</span>'}</td></tr>`).join("")}</table>` : '<div class="empty">尚無模擬考</div>'}
+    <h4>每日使用（最近 60 天）</h4>
+    ${(d.days || []).length ? `<div class="scroll" style="max-height:200px"><table><tr><th>日期</th><th class="r">開站次數</th><th class="r">作答題數</th></tr>${d.days.map(x => `<tr><td class="num">${fmtDT(x.day)}</td><td class="r num">${fmtN(x.visits)}</td><td class="r num">${fmtN(x.answers)}</td></tr>`).join("")}</table></div>` : '<div class="empty">—</div>'}
+    <h4>備註</h4>
+    <input id="noteInput" class="field" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface-2)" maxlength="200" value="${esc(s.notes || "")}" placeholder="例：115/12 梯次">
+    <div class="modal-foot">
+      <button class="btn btn-danger" id="delBtn">刪除學員</button>
+      <button class="btn btn-ghost" id="toggleBtn">${s.is_active ? "停用" : "重新啟用"}</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" id="closeBtn">關閉</button>
+      <button class="btn btn-primary" id="saveNoteBtn">儲存備註</button>
+    </div></div></div>`;
+  const close = () => { $("modalRoot").innerHTML = ""; };
+  $("closeBtn").onclick = close;
+  $("mbg").onclick = e => { if(e.target.id === "mbg") close(); };
+  $("saveNoteBtn").onclick = async () => {
+    const { error } = await sb.from("students").update({ notes: $("noteInput").value.trim() || null }).eq("id", id);
+    if(error) return toast("儲存失敗：" + error.message);
+    toast("已儲存"); close(); loadStudents();
+  };
+  $("toggleBtn").onclick = async () => {
+    if(s.is_active && !confirm(`確定停用「${s.name}」？\n停用後此學員下次開網站會被擋在登入頁。`)) return;
+    const { error } = await sb.from("students").update({ is_active: !s.is_active }).eq("id", id);
+    if(error) return toast("更新失敗：" + error.message);
+    toast(s.is_active ? "已停用" : "已啟用"); close(); loadStudents();
+  };
+  $("delBtn").onclick = async () => {
+    if(!confirm(`確定刪除「${s.name}」？\n此學員的作答、模擬考、使用紀錄會一起刪除，無法復原。\n（學員之後重新登入會變成新的學員）`)) return;
+    const { error } = await sb.from("students").delete().eq("id", id);
+    if(error) return toast("刪除失敗：" + error.message);
+    toast("已刪除"); close(); Promise.all([loadStudents(), loadOverview()]);
+  };
+}
+
+/* ---------- 易錯題（題目文字從同站 index.html 解出，失敗就只顯示題號） ---------- */
+async function loadQBank(){
+  if(QBANK) return QBANK;
+  try{
+    const html = await (await fetch("index.html", { cache: "no-cache" })).text();
+    const key = html.match(/function deobfuscate\(b64\)\{\s*const key = "([^"]+)"/)[1];
+    const b64 = html.match(/const QUESTIONS = JSON\.parse\(deobfuscate\("([^"]+)"\)\)/)[1];
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+    QBANK = {};
+    JSON.parse(new TextDecoder("utf-8").decode(bytes)).forEach(q => { QBANK[q.id] = q; });
+  }catch(e){ QBANK = {}; }
+  return QBANK;
+}
+async function renderHardQs(){
+  const list = (OVERVIEW && OVERVIEW.hard_questions) || [];
+  if(!list.length){ $("hardQs").innerHTML = '<div class="empty">作答資料還不夠（每題至少 5 人次）</div>'; return; }
+  $("hardQs").innerHTML = '<div class="empty">載入題目中…</div>';
+  const qb = await loadQBank();
+  const L = ["A", "B", "C", "D"];
+  $("hardQs").innerHTML = `<table><tr><th>#</th><th>類別</th><th>題目</th><th class="r">作答人次</th><th style="width:18%">錯誤率</th></tr>
+    ${list.map((h, i) => { const q = qb[h.question_id]; const wr = pct(h.wrong, h.attempts);
+      return `<tr><td class="num">${i + 1}</td><td>${esc(q ? q.category : h.category)}</td>
+        <td class="qtext">${q ? `<div class="stem">${esc(q.stem)}</div><div class="ans">正確答案 (${q.answer}) ${esc(q.options[L.indexOf(q.answer)] || "")}・題號 ${h.question_id}</div>` : `題號 ${h.question_id}（題庫已更新，找不到此題）`}</td>
+        <td class="r num">${fmtN(h.attempts)}</td>
+        <td><div style="display:flex;align-items:center;gap:8px;"><div class="bar bad" style="flex:1"><span style="width:${wr}%"></span></div><span class="num">${wr}%</span></div></td></tr>`; }).join("")}</table>`;
+}
+</script>
+</body>
+</html>
